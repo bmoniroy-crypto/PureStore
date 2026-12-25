@@ -1,0 +1,6 @@
+{
+  "name": "PureStore",
+  "description": "An editorial Android app directory showcasing software crafted exclusively by humans without generative AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

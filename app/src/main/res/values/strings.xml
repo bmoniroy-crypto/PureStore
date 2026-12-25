@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">PureStore</string>
+    <string name="tagline">Human-made Android software</string>
+    <string name="no_ai_pledge">No-AI Pledge</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_submit">Submit</string>
+    <string name="nav_manifesto">Manifesto</string>
+    <string name="category_all">All</string>
+    <string name="featured_eyebrow">FEATURED HUMAN-MADE</string>
+    <string name="curated_directory_title">Verified Directory</string>
+    <string name="verification_card_title">AI-Free Verification</string>
+    <string name="download_get_apk">Download / Get APK</string>
+    <string name="download_verifying">Verifying checksum…</string>
+    <string name="download_installed">Installed · Open</string>
+    <string name="meet_the_developer">Meet the Developer</string>
+    <string name="community_reviews">Community Reviews</string>
+    <string name="write_review">Write a Review</string>
+    <string name="screenshots_title">Craft Previews</string>
+    <string name="search_placeholder">Search apps, developers, or notes…</string>
+    <string name="filter_no_ai_code">No AI Code</string>
+    <string name="filter_no_ai_art">No AI Art</string>
+    <string name="filter_open_source">Open Source Only</string>
+    <string name="reset_filters">Reset Filters</string>
+    <string name="submit_portal_title">Developer Portal</string>
+    <string name="submit_portal_subtitle">Submit software written, drawn, and recorded by humans.</string>
+    <string name="submit_declaration_title">Mandatory No-AI Declaration</string>
+    <string name="submit_app_cta">Submit for Review</string>
+    <string name="manifesto_title">The PureStore Manifesto</string>
+    <string name="report_an_app">Report Suspected AI App</string>
+    <string name="cd_search_button">Search directory</string>
+    <string name="cd_no_ai_pledge_badge">View No-AI Pledge standards</string>
+    <string name="cd_back_button">Navigate back</string>
+    <string name="cd_featured_hero">Featured human-made app desk illustration</string>
+    <string name="cd_manifesto_banner">Editorial printmaking compass and olive sprig illustration</string>
+    <string name="cd_submit_banner">Independent maker workshop desk illustration</string>
+</resources>

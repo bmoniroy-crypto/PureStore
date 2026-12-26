@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Flag
@@ -47,19 +49,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.AppReport
 import com.example.data.model.PureApp
+import com.example.ui.auth.signOutFromPureStore
 import com.example.ui.components.EditorialIllustrationBanner
 import com.example.ui.theme.PureStoreExtras
 import com.example.ui.viewmodel.ManifestoViewModel
@@ -67,18 +73,23 @@ import com.example.ui.viewmodel.ManifestoViewModel
 @Composable
 fun ManifestoScreen(
     viewModel: ManifestoViewModel,
+    userDisplayName: String?,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
     val extras = PureStoreExtras.colors
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
     var showReportDialog by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(state.latestReport) {
-        val latest = state.latestReport
-        if (latest != null) {
-            snackbarHostState.showSnackbar("Report logged — Ticket ${latest.ticketId}")
-            viewModel.clearLatestReport()
+    LaunchedEffect(toastMessage) {
+        val message = toastMessage
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearToastMessage()
         }
     }
 
@@ -96,7 +107,7 @@ fun ManifestoScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(
@@ -113,17 +124,46 @@ fun ManifestoScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "MANIFESTO · EST. 2026",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extras.ochreText
-                        )
-                        Text(
-                            text = stringResource(R.string.manifesto_title),
-                            style = MaterialTheme.typography.displayMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "MANIFESTO · EST. 2026",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extras.ochreText
+                            )
+                            Text(
+                                text = stringResource(R.string.manifesto_title),
+                                style = MaterialTheme.typography.displayMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            if (!userDisplayName.isNullOrBlank()) {
+                                Text(
+                                    text = "Signed in as $userDisplayName",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { signOutFromPureStore(credentialManager, scope) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("sign_out_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = "Sign out",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Sign out")
+                        }
                     }
                 }
 
@@ -158,7 +198,7 @@ fun ManifestoScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Software is a craft—part engineering, part typography, part empathy. As app stores fill with automated clones and synthetic assets, PureStore preserves a quiet shelf exclusively for tools, games, and instruments crafted directly by human hands.",
+                                text = "Software is a craft—part engineering, part typography, part empathy. PureStore preserves a quiet shelf exclusively for tools, games, and instruments crafted directly by human hands.",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
                             )
@@ -181,22 +221,22 @@ fun ManifestoScreen(
                         StandardCard(
                             icon = Icons.Filled.Code,
                             title = "100% Human-Written Code",
-                            description = "Core logic, architecture, and algorithms are written by humans. Auditors review public Git commit history or build interviews for source-available releases."
+                            description = "Core logic, architecture, and algorithms are written by humans and backed by public or reviewable repositories."
                         )
                         StandardCard(
                             icon = Icons.Filled.Brush,
                             title = "Zero Generative AI Art",
-                            description = "App icons, illustrations, pixel sprites, and store screenshots must be hand-drawn, photographed, or constructed via traditional design tools."
+                            description = "App icons, illustrations, pixel sprites, and store screenshots must be hand-drawn, photographed, or crafted with traditional tools."
                         )
                         StandardCard(
                             icon = Icons.Filled.GraphicEq,
                             title = "Authentic Audio",
-                            description = "Soundtracks, foley effects, and chimes are live-recorded, synthesized by hand, or licensed from verified human musicians."
+                            description = "Soundtracks, foley effects, and chimes are live-recorded, synthesized manually, or licensed from human musicians."
                         )
                         StandardCard(
                             icon = Icons.Filled.Verified,
-                            title = "Annual Re-Audit",
-                            description = "Every listed project displays its last audit date, reviewer name, and SHA-256 build prefix so users can verify provenance anytime."
+                            title = "Transparent Provenance",
+                            description = "Every listed project displays its audit status, declaration date, and SHA-256 prefix."
                         )
                     }
                 }
@@ -218,12 +258,17 @@ fun ManifestoScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Spot hidden generative-AI sprites, uncredited neural audio, or automated copy inside a listed app? Flag it below with a brief note or evidence link. Volunteer editors review every ticket within 72 hours.",
+                                text = if (state.apps.isEmpty()) {
+                                    "Once apps are published to the directory, you can flag any suspected generative-AI asset privately from this screen."
+                                } else {
+                                    "Spot hidden generative-AI sprites, uncredited neural audio, or automated copy inside a listed app? Flag it below for review."
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Button(
                                 onClick = { showReportDialog = true },
+                                enabled = state.apps.isNotEmpty(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary
@@ -248,12 +293,12 @@ fun ManifestoScreen(
                 if (state.reports.isNotEmpty()) {
                     item {
                         Text(
-                            text = "Recent Report Tickets",
+                            text = "Your Report Tickets",
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                     }
-                    items(state.reports, key = { it.ticketId }) { report ->
+                    items(state.reports, key = { it.id }) { report ->
                         ReportTicketCard(report = report)
                     }
                 }
@@ -448,9 +493,8 @@ private fun ReportAppDialog(
 
                 OutlinedTextField(
                     value = details,
-                    onValueChange = { details = it },
+                    onValueChange = { details = it.take(1500) },
                     label = { Text("Details & evidence link") },
-                    placeholder = { Text("Describe what you observed…") },
                     minLines = 3,
                     maxLines = 5,
                     modifier = Modifier

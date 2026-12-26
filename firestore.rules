@@ -1,0 +1,179 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net — deny everything unless explicitly granted below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['PRODUCTIVITY', 'GAMES', 'ART_DESIGN', 'UTILITIES', 'AUDIO'];
+    }
+
+    function isValidGlyph(glyph) {
+      return glyph in [
+        'NOTEBOOK', 'LEAF', 'GAMEPAD', 'BRUSH', 'CLOUD', 'WALLET',
+        'MUSIC', 'CAMERA', 'CALENDAR', 'COMPASS', 'TIMER', 'RADIO',
+        'BOOK', 'GRID'
+      ];
+    }
+
+    function isValidUrl(url) {
+      return url is string && url.size() >= 10 && url.size() <= 500 && url.matches('^https?://.+');
+    }
+
+    // --- Schema Blueprints ---
+    function isValidApp(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 160 &&
+        data.developerName is string && data.developerName.size() >= 2 && data.developerName.size() <= 80 &&
+        data.developerLocation is string && data.developerLocation.size() <= 120 &&
+        data.developerBio is string && data.developerBio.size() <= 400 &&
+        data.developerStory is string && data.developerStory.size() <= 1000 &&
+        isValidCategory(data.category) &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.apkSizeMb is string && data.apkSizeMb.size() >= 1 && data.apkSizeMb.size() <= 32 &&
+        data.description is string && data.description.size() >= 20 && data.description.size() <= 2000 &&
+        data.openSource is bool &&
+        data.featured is bool &&
+        isValidUrl(data.repoOrApkUrl) &&
+        isValidGlyph(data.iconGlyph) &&
+        data.iconTileHex is string && data.iconTileHex.matches('^#[0-9A-Fa-f]{6}$') &&
+        data.badges is list && data.badges.size() <= 6 && (data.badges.size() == 0 || data.badges[0] is string) &&
+        data.auditCode is string && data.auditCode.size() <= 300 &&
+        data.auditArt is string && data.auditArt.size() <= 300 &&
+        data.auditAudio is string && data.auditAudio.size() <= 300 &&
+        data.auditorName is string && data.auditorName.size() <= 120 &&
+        data.auditNote is string && data.auditNote.size() <= 600 &&
+        data.checksumPrefix is string && data.checksumPrefix.size() <= 64;
+    }
+
+    function isValidReview(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 1000;
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+        data.ticketId is string && data.ticketId.size() >= 4 && data.ticketId.size() <= 32 &&
+        data.appId is string && isValidId(data.appId) &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 120 &&
+        data.details is string && data.details.size() >= 8 && data.details.size() <= 1500;
+    }
+
+    // --- Shared App Directory (zero PII; owner-only mutations) ---
+    match /apps/{appId} {
+      allow get: if isSignedIn() && isValidId(appId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+        isValidId(appId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'ownerId', 'name', 'tagline', 'developerName', 'developerLocation',
+          'developerBio', 'developerStory', 'category', 'version', 'apkSizeMb',
+          'description', 'openSource', 'featured', 'repoOrApkUrl', 'iconGlyph',
+          'iconTileHex', 'badges', 'auditCode', 'auditArt', 'auditAudio',
+          'auditorName', 'auditNote', 'checksumPrefix', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'name', 'tagline', 'developerName', 'developerLocation',
+          'developerBio', 'developerStory', 'category', 'version', 'apkSizeMb',
+          'description', 'openSource', 'featured', 'repoOrApkUrl', 'iconGlyph',
+          'iconTileHex', 'badges', 'auditCode', 'auditArt', 'auditAudio',
+          'auditorName', 'auditNote', 'checksumPrefix', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidApp(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(appId) &&
+        isValidApp(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'tagline', 'developerName', 'developerLocation', 'developerBio',
+          'developerStory', 'category', 'version', 'apkSizeMb', 'description',
+          'openSource', 'featured', 'repoOrApkUrl', 'iconGlyph', 'iconTileHex',
+          'badges', 'auditCode', 'auditArt', 'auditAudio', 'auditorName',
+          'auditNote', 'checksumPrefix', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(appId) && existing().ownerId == request.auth.uid;
+
+      // --- Community Reviews Subcollection ---
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(appId) && isValidId(reviewId);
+        allow list: if isSignedIn() && isValidId(appId);
+
+        allow create: if isSignedIn() &&
+          isValidId(appId) &&
+          isValidId(reviewId) &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'authorName', 'rating', 'comment', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'authorName', 'rating', 'comment', 'createdAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          isValidReview(incoming());
+
+        allow update: if isSignedIn() &&
+          isValidId(appId) &&
+          isValidId(reviewId) &&
+          isValidReview(incoming()) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'rating', 'comment']);
+
+        allow delete: if isSignedIn() &&
+          isValidId(appId) &&
+          isValidId(reviewId) &&
+          existing().userId == request.auth.uid;
+      }
+    }
+
+    // --- Private Report Tickets (strictly isolated to reporterId) ---
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().reporterId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().keys().hasAll(['reporterId', 'ticketId', 'appId', 'appName', 'reason', 'details', 'createdAt']) &&
+        incoming().keys().hasOnly(['reporterId', 'ticketId', 'appId', 'appName', 'reason', 'details', 'createdAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        isValidReport(incoming()) &&
+        exists(/databases/$(database)/documents/apps/$(incoming().appId));
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reportId) && existing().reporterId == request.auth.uid;
+    }
+  }
+}

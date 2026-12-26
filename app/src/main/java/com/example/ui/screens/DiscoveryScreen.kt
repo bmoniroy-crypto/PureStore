@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,10 +50,10 @@ import com.example.R
 import com.example.data.model.AppCategory
 import com.example.data.model.PureApp
 import com.example.ui.components.AppIconTile
+import com.example.ui.components.EditorialEmptyState
 import com.example.ui.components.EditorialIllustrationBanner
 import com.example.ui.components.NoAiPledgeDialog
 import com.example.ui.components.PureAppCard
-import com.example.ui.components.StarRatingPill
 import com.example.ui.theme.PureStoreExtras
 import com.example.ui.viewmodel.DiscoveryUiState
 import com.example.ui.viewmodel.DiscoveryViewModel
@@ -62,6 +63,7 @@ fun DiscoveryScreen(
     viewModel: DiscoveryViewModel,
     onAppClick: (String) -> Unit,
     onSearchClick: () -> Unit,
+    onSubmitClick: () -> Unit,
     onManifestoClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -91,6 +93,19 @@ fun DiscoveryScreen(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
+            is DiscoveryUiState.Error -> {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(16.dp)
+                ) {
+                    EditorialEmptyState(
+                        icon = Icons.Filled.Eco,
+                        title = "Unable to load directory",
+                        message = uiState.message
+                    )
+                }
+            }
             is DiscoveryUiState.Success -> {
                 LazyColumn(
                     modifier = Modifier
@@ -114,54 +129,83 @@ fun DiscoveryScreen(
                         )
                     }
 
-                    if (uiState.featuredApp != null && uiState.selectedCategory == AppCategory.ALL) {
+                    if (uiState.totalVerifiedCount == 0) {
                         item {
                             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                                FeaturedHumanMadeCard(
-                                    app = uiState.featuredApp,
-                                    onClick = { onAppClick(uiState.featuredApp.id) }
+                                EditorialEmptyState(
+                                    icon = Icons.Filled.Eco,
+                                    title = "The directory is ready for its first app",
+                                    message = "All sample listings have been removed. Submit your human-made Android app and it will appear live here and in New Apps.",
+                                    ctaLabel = "Submit First App",
+                                    onCtaClick = onSubmitClick,
+                                    ctaTestTag = "discovery_submit_first_cta"
                                 )
                             }
                         }
-                    }
-
-                    item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            Column {
-                                Text(
-                                    text = if (uiState.selectedCategory == AppCategory.ALL) {
-                                        stringResource(R.string.curated_directory_title)
-                                    } else {
-                                        uiState.selectedCategory.label
-                                    },
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                                Text(
-                                    text = "${uiState.apps.size} human-verified apps",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                    } else {
+                        if (uiState.featuredApp != null && uiState.selectedCategory == AppCategory.ALL) {
+                            item {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    FeaturedHumanMadeCard(
+                                        app = uiState.featuredApp,
+                                        onClick = { onAppClick(uiState.featuredApp.id) }
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    items(
-                        items = uiState.apps,
-                        key = { it.id }
-                    ) { app ->
-                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                            PureAppCard(
-                                app = app,
-                                onClick = { onAppClick(app.id) }
-                            )
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Column {
+                                    Text(
+                                        text = if (uiState.selectedCategory == AppCategory.ALL) {
+                                            stringResource(R.string.curated_directory_title)
+                                        } else {
+                                            uiState.selectedCategory.label
+                                        },
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Text(
+                                        text = "${uiState.apps.size} ${if (uiState.apps.size == 1) "listing" else "listings"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        if (uiState.apps.isEmpty()) {
+                            item {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    EditorialEmptyState(
+                                        icon = Icons.Filled.Eco,
+                                        title = "Nothing in ${uiState.selectedCategory.label} yet",
+                                        message = "Be the first maker to publish an app in this category.",
+                                        ctaLabel = "Submit an App",
+                                        onCtaClick = onSubmitClick
+                                    )
+                                }
+                            }
+                        } else {
+                            items(
+                                items = uiState.apps,
+                                key = { it.id }
+                            ) { app ->
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    PureAppCard(
+                                        app = app,
+                                        onClick = { onAppClick(app.id) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -195,7 +239,7 @@ private fun DiscoveryTopHeader(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "$verifiedCount hand-crafted apps · Zero Gen-AI",
+                    text = "$verifiedCount live listings · Zero Gen-AI",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -350,12 +394,11 @@ private fun FeaturedHumanMadeCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    StarRatingPill(rating = app.averageRating)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "“${app.developerStory}”",
+                    text = app.tagline,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                     maxLines = 3,
@@ -369,7 +412,7 @@ private fun FeaturedHumanMadeCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Audited ${app.audit.lastAuditedDate}",
+                        text = "Submitted ${app.submittedDateLabel}",
                         style = MaterialTheme.typography.labelSmall,
                         color = extras.badgeText
                     )
@@ -378,7 +421,7 @@ private fun FeaturedHumanMadeCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Read story",
+                            text = "View details",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )

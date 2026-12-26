@@ -1,6 +1,7 @@
 package com.example.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.data.model.AppCategory
 import com.example.data.model.PureApp
 import com.example.data.model.SubmissionRequest
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class SubmitAppUiState(
     val appName: String = "",
@@ -16,11 +18,13 @@ data class SubmitAppUiState(
     val repoOrApkUrl: String = "",
     val selectedCategory: AppCategory = AppCategory.UTILITIES,
     val description: String = "",
-    val isOpenSource: Boolean = true,
+    val openSource: Boolean = true,
     val pledgeHumanCode: Boolean = false,
     val pledgeNoAiArt: Boolean = false,
     val pledgeHumanAudio: Boolean = false,
     val pledgeCommunityAudit: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val errorMessage: String? = null,
     val submittedApp: PureApp? = null,
     val showValidationErrors: Boolean = false
 ) {
@@ -34,13 +38,13 @@ data class SubmitAppUiState(
         get() = pledgeHumanCode && pledgeNoAiArt && pledgeHumanAudio && pledgeCommunityAudit
 
     val areFieldsValid: Boolean
-        get() = appName.trim().length >= 2 &&
-            developerName.trim().length >= 2 &&
+        get() = appName.trim().length in 2..80 &&
+            developerName.trim().length in 2..80 &&
             isUrlValid &&
-            description.trim().length >= 20
+            description.trim().length in 20..2000
 
     val canSubmit: Boolean
-        get() = areFieldsValid && allDeclarationsSigned
+        get() = areFieldsValid && allDeclarationsSigned && !isSubmitting
 }
 
 class SubmitAppViewModel(
@@ -51,15 +55,15 @@ class SubmitAppViewModel(
     val uiState: StateFlow<SubmitAppUiState> = _uiState.asStateFlow()
 
     fun updateAppName(value: String) {
-        _uiState.update { it.copy(appName = value) }
+        _uiState.update { it.copy(appName = value.take(80), errorMessage = null) }
     }
 
     fun updateDeveloperName(value: String) {
-        _uiState.update { it.copy(developerName = value) }
+        _uiState.update { it.copy(developerName = value.take(80), errorMessage = null) }
     }
 
     fun updateRepoOrApkUrl(value: String) {
-        _uiState.update { it.copy(repoOrApkUrl = value) }
+        _uiState.update { it.copy(repoOrApkUrl = value.take(500), errorMessage = null) }
     }
 
     fun updateCategory(category: AppCategory) {
@@ -67,11 +71,11 @@ class SubmitAppViewModel(
     }
 
     fun updateDescription(value: String) {
-        _uiState.update { it.copy(description = value) }
+        _uiState.update { it.copy(description = value.take(2000), errorMessage = null) }
     }
 
     fun updateOpenSource(value: Boolean) {
-        _uiState.update { it.copy(isOpenSource = value) }
+        _uiState.update { it.copy(openSource = value) }
     }
 
     fun togglePledgeHumanCode(value: Boolean) {
@@ -97,18 +101,30 @@ class SubmitAppViewModel(
             return
         }
 
-        val created = repository.submitApp(
-            SubmissionRequest(
-                appName = current.appName,
-                developerName = current.developerName,
-                repoOrApkUrl = current.repoOrApkUrl,
-                category = current.selectedCategory,
-                description = current.description,
-                isOpenSource = current.isOpenSource
+        _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+        viewModelScope.launch {
+            repository.submitApp(
+                SubmissionRequest(
+                    appName = current.appName,
+                    developerName = current.developerName,
+                    repoOrApkUrl = current.repoOrApkUrl,
+                    category = current.selectedCategory,
+                    description = current.description,
+                    openSource = current.openSource
+                )
             )
-        )
-
-        _uiState.value = SubmitAppUiState(submittedApp = created)
+                .onSuccess { created ->
+                    _uiState.value = SubmitAppUiState(submittedApp = created)
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = error.message ?: "Unable to submit app to PureStore."
+                        )
+                    }
+                }
+        }
     }
 
     fun dismissSuccessBanner() {

@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "PureApp": {
+      "title": "PureApp",
+      "description": "A human-made Android app listing submitted to the shared PureStore directory with signed No-AI declarations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who submitted this app."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the app (2-80 characters)."
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Short summary derived from the app description."
+        },
+        "developerName": {
+          "type": "string",
+          "description": "Name of the indie developer or studio."
+        },
+        "developerLocation": {
+          "type": "string",
+          "description": "Optional city/country or submission origin label."
+        },
+        "developerBio": {
+          "type": "string",
+          "description": "Short bio of the maker."
+        },
+        "developerStory": {
+          "type": "string",
+          "description": "Story explaining how the app was crafted by humans."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PRODUCTIVITY", "GAMES", "ART_DESIGN", "UTILITIES", "AUDIO"],
+          "description": "Primary directory category."
+        },
+        "version": {
+          "type": "string",
+          "description": "App version string."
+        },
+        "apkSizeMb": {
+          "type": "string",
+          "description": "Formatted APK download size label."
+        },
+        "description": {
+          "type": "string",
+          "description": "Full editorial description (20-2000 characters)."
+        },
+        "openSource": {
+          "type": "boolean",
+          "description": "Whether the source repository is publicly auditable."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether this listing is highlighted in Discover."
+        },
+        "repoOrApkUrl": {
+          "type": "string",
+          "description": "HTTP(S) link to the source repository or APK download."
+        },
+        "iconGlyph": {
+          "type": "string",
+          "enum": ["NOTEBOOK", "LEAF", "GAMEPAD", "BRUSH", "CLOUD", "WALLET", "MUSIC", "CAMERA", "CALENDAR", "COMPASS", "TIMER", "RADIO", "BOOK", "GRID"],
+          "description": "Icon glyph token for rendering the app tile."
+        },
+        "iconTileHex": {
+          "type": "string",
+          "description": "Hex color string (#RRGGBB) for the app icon tile."
+        },
+        "badges": {
+          "type": "array",
+          "description": "Bounded list (max 6) of VerificationBadge enum names."
+        },
+        "auditCode": {
+          "type": "string",
+          "description": "Code provenance statement."
+        },
+        "auditArt": {
+          "type": "string",
+          "description": "Visual asset provenance statement."
+        },
+        "auditAudio": {
+          "type": "string",
+          "description": "Audio provenance statement."
+        },
+        "auditorName": {
+          "type": "string",
+          "description": "Editorial reviewer or intake queue label."
+        },
+        "auditNote": {
+          "type": "string",
+          "description": "Notes recorded during declaration or audit."
+        },
+        "checksumPrefix": {
+          "type": "string",
+          "description": "Short SHA-256 verification prefix."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "tagline",
+        "developerName",
+        "developerLocation",
+        "developerBio",
+        "developerStory",
+        "category",
+        "version",
+        "apkSizeMb",
+        "description",
+        "openSource",
+        "featured",
+        "repoOrApkUrl",
+        "iconGlyph",
+        "iconTileHex",
+        "badges",
+        "auditCode",
+        "auditArt",
+        "auditAudio",
+        "auditorName",
+        "auditNote",
+        "checksumPrefix",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "A community review attached to an app listing.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reviewer."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public display handle of the reviewer."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Review text (1-1000 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "authorName", "rating", "comment", "createdAt"]
+    },
+    "AppReport": {
+      "title": "AppReport",
+      "description": "A private report ticket submitted by a user regarding suspected generative AI usage.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who filed the report."
+        },
+        "ticketId": {
+          "type": "string",
+          "description": "Human-readable ticket code (e.g. PS-AB12CD)."
+        },
+        "appId": {
+          "type": "string",
+          "description": "Document ID of the reported app in /apps."
+        },
+        "appName": {
+          "type": "string",
+          "description": "Name of the reported app."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Category of suspected policy violation."
+        },
+        "details": {
+          "type": "string",
+          "description": "Details and optional evidence links (8-1500 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "reporterId",
+        "ticketId",
+        "appId",
+        "appName",
+        "reason",
+        "details",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/PureApp" },
+      "description": "Shared directory of human-made Android app listings (zero PII; owner-only updates and deletes)."
+    },
+    "/apps/{appId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/AppReview" },
+      "description": "Community reviews nested under each app listing (author-only updates and deletes)."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AppReport" },
+      "description": "Private moderation report tickets strictly isolated to reporterId."
+    }
+  }
+}

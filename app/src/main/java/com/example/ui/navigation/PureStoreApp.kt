@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -37,12 +38,14 @@ import com.example.di.AppContainer
 import com.example.ui.screens.DetailsScreen
 import com.example.ui.screens.DiscoveryScreen
 import com.example.ui.screens.ManifestoScreen
+import com.example.ui.screens.NewAppsScreen
 import com.example.ui.screens.SearchScreen
 import com.example.ui.screens.SubmitAppScreen
 import com.example.ui.theme.PureStoreExtras
 import com.example.ui.viewmodel.DetailsViewModel
 import com.example.ui.viewmodel.DiscoveryViewModel
 import com.example.ui.viewmodel.ManifestoViewModel
+import com.example.ui.viewmodel.NewAppsViewModel
 import com.example.ui.viewmodel.PureStoreViewModelFactory
 import com.example.ui.viewmodel.SearchViewModel
 import com.example.ui.viewmodel.SubmitAppViewModel
@@ -50,6 +53,8 @@ import com.example.ui.viewmodel.SubmitAppViewModel
 @Composable
 fun PureStoreApp(
     appContainer: AppContainer,
+    currentUserId: String,
+    userDisplayName: String?,
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
@@ -115,6 +120,8 @@ fun PureStoreApp(
                 PureStoreNavHost(
                     navController = navController,
                     appContainer = appContainer,
+                    currentUserId = currentUserId,
+                    userDisplayName = userDisplayName,
                     onNavigateTopLevel = navigateToTopLevel,
                     modifier = Modifier.weight(1f)
                 )
@@ -144,7 +151,8 @@ fun PureStoreApp(
                                     label = {
                                         Text(
                                             text = destination.label,
-                                            style = MaterialTheme.typography.labelMedium
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
@@ -169,6 +177,8 @@ fun PureStoreApp(
                     PureStoreNavHost(
                         navController = navController,
                         appContainer = appContainer,
+                        currentUserId = currentUserId,
+                        userDisplayName = userDisplayName,
                         onNavigateTopLevel = navigateToTopLevel
                     )
                 }
@@ -179,13 +189,15 @@ fun PureStoreApp(
 
 @Composable
 private fun PureStoreNavHost(
-    navController: androidx.navigation.NavHostController,
+    navController: NavHostController,
     appContainer: AppContainer,
+    currentUserId: String,
+    userDisplayName: String?,
     onNavigateTopLevel: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val baseFactory = remember(appContainer) {
-        PureStoreViewModelFactory(appContainer.appRepository)
+    val baseFactory = remember(appContainer, currentUserId) {
+        PureStoreViewModelFactory(appContainer.appRepository, currentUserId = currentUserId)
     }
 
     NavHost(
@@ -194,40 +206,49 @@ private fun PureStoreNavHost(
         modifier = modifier.fillMaxSize()
     ) {
         composable(PureStoreRoutes.ROUTE_DISCOVERY) {
-            val vm: DiscoveryViewModel = viewModel(factory = baseFactory)
+            val vm: DiscoveryViewModel = viewModel(key = currentUserId, factory = baseFactory)
             DiscoveryScreen(
                 viewModel = vm,
-                onAppClick = { appId ->
-                    navController.navigate(PureStoreRoutes.detailsRoute(appId))
-                },
+                onAppClick = { appId -> navController.navigate(PureStoreRoutes.detailsRoute(appId)) },
                 onSearchClick = { onNavigateTopLevel(TopLevelDestination.SEARCH) },
+                onSubmitClick = { onNavigateTopLevel(TopLevelDestination.SUBMIT) },
                 onManifestoClick = { onNavigateTopLevel(TopLevelDestination.MANIFESTO) }
             )
         }
 
+        composable(PureStoreRoutes.ROUTE_NEW_APPS) {
+            val vm: NewAppsViewModel = viewModel(key = currentUserId, factory = baseFactory)
+            NewAppsScreen(
+                viewModel = vm,
+                onAppClick = { appId -> navController.navigate(PureStoreRoutes.detailsRoute(appId)) },
+                onSubmitClick = { onNavigateTopLevel(TopLevelDestination.SUBMIT) }
+            )
+        }
+
         composable(PureStoreRoutes.ROUTE_SEARCH) {
-            val vm: SearchViewModel = viewModel(factory = baseFactory)
+            val vm: SearchViewModel = viewModel(key = currentUserId, factory = baseFactory)
             SearchScreen(
                 viewModel = vm,
-                onAppClick = { appId ->
-                    navController.navigate(PureStoreRoutes.detailsRoute(appId))
-                }
+                onAppClick = { appId -> navController.navigate(PureStoreRoutes.detailsRoute(appId)) },
+                onSubmitClick = { onNavigateTopLevel(TopLevelDestination.SUBMIT) }
             )
         }
 
         composable(PureStoreRoutes.ROUTE_SUBMIT) {
-            val vm: SubmitAppViewModel = viewModel(factory = baseFactory)
+            val vm: SubmitAppViewModel = viewModel(key = currentUserId, factory = baseFactory)
             SubmitAppScreen(
                 viewModel = vm,
-                onViewSubmittedApp = { appId ->
-                    navController.navigate(PureStoreRoutes.detailsRoute(appId))
-                }
+                onViewSubmittedApp = { appId -> navController.navigate(PureStoreRoutes.detailsRoute(appId)) },
+                onViewNewApps = { onNavigateTopLevel(TopLevelDestination.NEW_APPS) }
             )
         }
 
         composable(PureStoreRoutes.ROUTE_MANIFESTO) {
-            val vm: ManifestoViewModel = viewModel(factory = baseFactory)
-            ManifestoScreen(viewModel = vm)
+            val vm: ManifestoViewModel = viewModel(key = currentUserId, factory = baseFactory)
+            ManifestoScreen(
+                viewModel = vm,
+                userDisplayName = userDisplayName
+            )
         }
 
         composable(
@@ -235,12 +256,17 @@ private fun PureStoreNavHost(
             arguments = listOf(navArgument(PureStoreRoutes.ARG_APP_ID) { type = NavType.StringType })
         ) { entry ->
             val appId = entry.arguments?.getString(PureStoreRoutes.ARG_APP_ID).orEmpty()
-            val detailsFactory = remember(appId, appContainer) {
-                PureStoreViewModelFactory(appContainer.appRepository, appId = appId)
+            val detailsFactory = remember(appId, currentUserId, appContainer) {
+                PureStoreViewModelFactory(
+                    repository = appContainer.appRepository,
+                    currentUserId = currentUserId,
+                    appId = appId
+                )
             }
-            val vm: DetailsViewModel = viewModel(factory = detailsFactory)
+            val vm: DetailsViewModel = viewModel(key = "$currentUserId-$appId", factory = detailsFactory)
             DetailsScreen(
                 viewModel = vm,
+                currentUserId = currentUserId,
                 onBackClick = { navController.popBackStack() }
             )
         }

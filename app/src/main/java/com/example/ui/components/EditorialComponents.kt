@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -60,6 +59,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -198,7 +198,8 @@ fun StarRatingPill(
 fun PureAppCard(
     app: PureApp,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showSubmittedTime: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -237,8 +238,14 @@ fun PureAppCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        StarRatingPill(rating = app.averageRating)
+                        if (showSubmittedTime) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = app.submittedDateLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PureStoreExtras.colors.ochreText
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -265,6 +272,67 @@ fun PureAppCard(
             ) {
                 app.badges.forEach { badge ->
                     VerificationBadgeChip(badge = badge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EditorialEmptyState(
+    icon: ImageVector,
+    title: String,
+    message: String,
+    ctaLabel: String? = null,
+    onCtaClick: (() -> Unit)? = null,
+    ctaTestTag: String = "empty_state_cta",
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, PureStoreExtras.colors.hairlineBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(PureStoreExtras.colors.badgeBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            if (ctaLabel != null && onCtaClick != null) {
+                Spacer(Modifier.height(4.dp))
+                Button(
+                    onClick = onCtaClick,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag(ctaTestTag)
+                ) {
+                    Text(ctaLabel)
                 }
             }
         }

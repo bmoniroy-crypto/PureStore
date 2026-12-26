@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -60,6 +61,7 @@ import com.example.ui.viewmodel.SubmitAppViewModel
 fun SubmitAppScreen(
     viewModel: SubmitAppViewModel,
     onViewSubmittedApp: (String) -> Unit,
+    onViewNewApps: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -140,13 +142,13 @@ fun SubmitAppScreen(
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        text = "${created.name} added to PureStore!",
+                                        text = "${created.name} published to PureStore",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }
                                 Text(
-                                    text = "Your signed No-AI Declaration is logged and ${created.name} now appears in the live directory with a Pending Audit badge.",
+                                    text = "Saved to Firestore with your signed No-AI Declaration. It is now live under New Apps.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -158,12 +160,33 @@ fun SubmitAppScreen(
                                     ) {
                                         Text("View Listing")
                                     }
+                                    TextButton(onClick = onViewNewApps) {
+                                        Text("Open New Apps")
+                                    }
                                     TextButton(onClick = viewModel::dismissSuccessBanner) {
                                         Text("Dismiss")
                                     }
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            if (state.errorMessage != null) {
+                item {
+                    Surface(
+                        color = extras.clayBg,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = state.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(12.dp)
+                        )
                     }
                 }
             }
@@ -189,7 +212,6 @@ fun SubmitAppScreen(
                             value = state.appName,
                             onValueChange = viewModel::updateAppName,
                             label = { Text("App Name") },
-                            placeholder = { Text("e.g., Meadow Notes") },
                             singleLine = true,
                             isError = state.showValidationErrors && state.appName.trim().length < 2,
                             supportingText = if (state.showValidationErrors && state.appName.trim().length < 2) {
@@ -206,7 +228,6 @@ fun SubmitAppScreen(
                             value = state.developerName,
                             onValueChange = viewModel::updateDeveloperName,
                             label = { Text("Developer or Studio Name") },
-                            placeholder = { Text("e.g., Astrid Holm") },
                             singleLine = true,
                             isError = state.showValidationErrors && state.developerName.trim().length < 2,
                             supportingText = if (state.showValidationErrors && state.developerName.trim().length < 2) {
@@ -222,8 +243,7 @@ fun SubmitAppScreen(
                         OutlinedTextField(
                             value = state.repoOrApkUrl,
                             onValueChange = viewModel::updateRepoOrApkUrl,
-                            label = { Text("Repository or APK Link") },
-                            placeholder = { Text("https://codeberg.org/you/project") },
+                            label = { Text("Repository or APK URL (https://)") },
                             singleLine = true,
                             isError = state.showValidationErrors && !state.isUrlValid,
                             supportingText = if (state.showValidationErrors && !state.isUrlValid) {
@@ -267,16 +287,12 @@ fun SubmitAppScreen(
                             value = state.description,
                             onValueChange = viewModel::updateDescription,
                             label = { Text("Description & Craft Notes") },
-                            placeholder = { Text("Tell users what your app does and how you built it…") },
                             minLines = 3,
                             maxLines = 6,
                             isError = state.showValidationErrors && state.description.trim().length < 20,
                             supportingText = {
                                 val count = state.description.trim().length
-                                Text(
-                                    if (count < 20) "Minimum 20 characters ($count/20)"
-                                    else "Looks thoughtful ($count chars)"
-                                )
+                                Text("$count / 2000 characters (min 20)")
                             },
                             colors = textFieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -303,7 +319,7 @@ fun SubmitAppScreen(
                                 )
                             }
                             Switch(
-                                checked = state.isOpenSource,
+                                checked = state.openSource,
                                 onCheckedChange = viewModel::updateOpenSource,
                                 colors = SwitchDefaults.colors(
                                     checkedTrackColor = MaterialTheme.colorScheme.primary
@@ -392,29 +408,24 @@ fun SubmitAppScreen(
                         .height(54.dp)
                         .testTag("submit_app_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Send,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.submit_app_cta),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                if (!state.canSubmit) {
-                    Text(
-                        text = if (!state.areFieldsValid) {
-                            "Complete all app details (valid https:// link & 20+ char description) and sign all 4 declarations to enable submission."
-                        } else {
-                            "Check all 4 mandatory No-AI Declaration boxes to enable submission."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
+                    if (state.isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Send,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.submit_app_cta),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
 

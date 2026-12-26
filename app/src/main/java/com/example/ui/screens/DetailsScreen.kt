@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LocationOn
@@ -57,6 +59,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -90,22 +93,32 @@ import kotlinx.coroutines.launch
 @Composable
 fun DetailsScreen(
     viewModel: DetailsViewModel,
+    currentUserId: String,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showReviewDialog by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(actionMessage) {
+        val message = actionMessage
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearActionMessage()
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     val titleText = (state as? DetailsUiState.Success)?.app?.name ?: "App Details"
                     Text(
@@ -123,6 +136,20 @@ fun DetailsScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back_button)
                         )
+                    }
+                },
+                actions = {
+                    if ((state as? DetailsUiState.Success)?.isOwner == true) {
+                        IconButton(
+                            onClick = { viewModel.deleteApp(onDeleted = onBackClick) },
+                            modifier = Modifier.testTag("delete_app_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "Delete listing",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -143,6 +170,18 @@ fun DetailsScreen(
                         modifier = Modifier.align(Alignment.Center),
                         color = MaterialTheme.colorScheme.primary
                     )
+                }
+                is DetailsUiState.Error -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(text = uiState.message, style = MaterialTheme.typography.bodyLarge)
+                        Button(onClick = onBackClick) { Text("Back") }
+                    }
                 }
                 DetailsUiState.NotFound -> {
                     Column(
@@ -171,9 +210,6 @@ fun DetailsScreen(
                             onSubmit = { author, rating, comment ->
                                 viewModel.submitReview(author, rating, comment)
                                 showReviewDialog = false
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("Thank you—your review was added.")
-                                }
                             }
                         )
                     }
@@ -188,11 +224,12 @@ fun DetailsScreen(
                         item {
                             AppDetailsHeader(
                                 app = app,
+                                averageRating = uiState.averageRating,
                                 downloadState = uiState.downloadState,
                                 onDownloadClick = {
                                     if (uiState.downloadState == DownloadState.Installed) {
                                         scope.launch {
-                                            snackbarHostState.showSnackbar("${app.name} APK verified and ready to launch (simulated).")
+                                            snackbarHostState.showSnackbar("${app.name} APK verified and ready (simulated).")
                                         }
                                     } else {
                                         viewModel.onDownloadClicked()
@@ -272,7 +309,7 @@ fun DetailsScreen(
                                         color = MaterialTheme.colorScheme.onBackground
                                     )
                                     Text(
-                                        text = "${app.reviews.size} reader notes",
+                                        text = "${uiState.reviews.size} reader ${if (uiState.reviews.size == 1) "note" else "notes"}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -294,7 +331,7 @@ fun DetailsScreen(
                             }
                         }
 
-                        if (app.reviews.isEmpty()) {
+                        if (uiState.reviews.isEmpty()) {
                             item {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
@@ -311,10 +348,14 @@ fun DetailsScreen(
                             }
                         } else {
                             items(
-                                items = app.reviews,
+                                items = uiState.reviews,
                                 key = { it.id }
                             ) { review ->
-                                ReviewCard(review = review)
+                                ReviewCard(
+                                    review = review,
+                                    canDelete = review.userId == currentUserId,
+                                    onDelete = { viewModel.deleteReview(review.id) }
+                                )
                             }
                         }
 
@@ -329,6 +370,7 @@ fun DetailsScreen(
 @Composable
 private fun AppDetailsHeader(
     app: PureApp,
+    averageRating: Double?,
     downloadState: DownloadState,
     onDownloadClick: () -> Unit,
     onResetDownload: () -> Unit
@@ -363,7 +405,9 @@ private fun AppDetailsHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    StarRatingPill(rating = app.averageRating)
+                    if (averageRating != null) {
+                        StarRatingPill(rating = averageRating)
+                    }
                     Text(
                         text = "v${app.version}",
                         style = MaterialTheme.typography.labelSmall,
@@ -399,7 +443,7 @@ private fun AppDetailsHeader(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "${stringResource(R.string.download_get_apk)} (${app.apkSizeMb})",
+                            text = stringResource(R.string.download_get_apk),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -563,7 +607,7 @@ private fun AiVerificationCard(app: PureApp) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = "Last audited ${audit.lastAuditedDate} · ${audit.checksumPrefix}",
+                        text = "Last updated ${audit.lastAuditedDate} · ${audit.checksumPrefix}",
                         style = MaterialTheme.typography.labelSmall,
                         color = extras.badgeText
                     )
@@ -697,7 +741,7 @@ private fun MeetTheDeveloperCard(app: PureApp) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "“${app.developerStory}”",
+                text = app.developerStory,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -706,7 +750,11 @@ private fun MeetTheDeveloperCard(app: PureApp) {
 }
 
 @Composable
-private fun ReviewCard(review: AppReview) {
+private fun ReviewCard(
+    review: AppReview,
+    canDelete: Boolean,
+    onDelete: () -> Unit
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
@@ -727,11 +775,23 @@ private fun ReviewCard(review: AppReview) {
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = review.relativeDate,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = review.relativeDate,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (canDelete) {
+                        IconButton(onClick = onDelete) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "Delete review",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 repeat(5) { idx ->
@@ -792,15 +852,15 @@ private fun WriteReviewDialog(
                 }
                 OutlinedTextField(
                     value = author,
-                    onValueChange = { author = it },
-                    label = { Text("Your name (optional)") },
+                    onValueChange = { author = it.take(80) },
+                    label = { Text("Author name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = comment,
-                    onValueChange = { comment = it },
-                    label = { Text("Share your honest impression") },
+                    onValueChange = { comment = it.take(1000) },
+                    label = { Text("Review") },
                     minLines = 3,
                     maxLines = 5,
                     modifier = Modifier

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.components.EditorialEmptyState
 import com.example.ui.components.PureAppCard
 import com.example.ui.theme.PureStoreExtras
 import com.example.ui.viewmodel.SearchViewModel
@@ -57,6 +59,7 @@ import com.example.ui.viewmodel.SearchViewModel
 fun SearchScreen(
     viewModel: SearchViewModel,
     onAppClick: (String) -> Unit,
+    onSubmitClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -83,7 +86,7 @@ fun SearchScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Filter ${state.totalCount} human-made apps by strict craft standards",
+                        text = "Filter ${state.totalCount} live apps by strict craft standards",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -94,11 +97,8 @@ fun SearchScreen(
                 OutlinedTextField(
                     value = filters.query,
                     onValueChange = viewModel::updateQuery,
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.search_placeholder),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                    label = {
+                        Text("Search apps, developers, or notes")
                     },
                     leadingIcon = {
                         Icon(
@@ -195,65 +195,96 @@ fun SearchScreen(
                 }
             }
 
-            item {
-                Text(
-                    text = "${state.results.size} ${if (state.results.size == 1) "match" else "matches"} found",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (state.results.isEmpty()) {
+            if (state.isLoading) {
                 item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.large,
-                        border = BorderStroke(1.dp, PureStoreExtras.colors.hairlineBorder),
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp)
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            modifier = Modifier.padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            } else if (state.errorMessage != null) {
+                item {
+                    EditorialEmptyState(
+                        icon = Icons.Filled.SearchOff,
+                        title = "Search unavailable",
+                        message = state.errorMessage.orEmpty()
+                    )
+                }
+            } else if (state.totalCount == 0) {
+                item {
+                    EditorialEmptyState(
+                        icon = Icons.Filled.Search,
+                        title = "No apps in the directory yet",
+                        message = "Submit a human-made app first and it will immediately become searchable here.",
+                        ctaLabel = "Submit an App",
+                        onCtaClick = onSubmitClick
+                    )
+                }
+            } else {
+                item {
+                    Text(
+                        text = "${state.results.size} ${if (state.results.size == 1) "match" else "matches"} found",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (state.results.isEmpty()) {
+                    item {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = MaterialTheme.shapes.large,
+                            border = BorderStroke(1.dp, PureStoreExtras.colors.hairlineBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.SearchOff,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(40.dp)
-                            )
-                            Text(
-                                text = "No matching apps",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Try loosening a strict filter or searching for another maker, tool, or category.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            OutlinedButton(
-                                onClick = viewModel::resetFilters,
-                                shape = RoundedCornerShape(12.dp)
+                            Column(
+                                modifier = Modifier.padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(stringResource(R.string.reset_filters))
+                                Icon(
+                                    imageVector = Icons.Filled.SearchOff,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Text(
+                                    text = "No matching apps",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Adjust your search or clear a strict filter to view available listings.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                OutlinedButton(
+                                    onClick = viewModel::resetFilters,
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(stringResource(R.string.reset_filters))
+                                }
                             }
                         }
                     }
-                }
-            } else {
-                items(
-                    items = state.results,
-                    key = { it.id }
-                ) { app ->
-                    PureAppCard(
-                        app = app,
-                        onClick = { onAppClick(app.id) }
-                    )
+                } else {
+                    items(
+                        items = state.results,
+                        key = { it.id }
+                    ) { app ->
+                        PureAppCard(
+                            app = app,
+                            onClick = { onAppClick(app.id) }
+                        )
+                    }
                 }
             }
 
